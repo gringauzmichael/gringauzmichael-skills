@@ -1,0 +1,5 @@
+interface:
+  display_name: "Audit Drift"
+  short_description: "Read-only, tiered drift audit into a weighed report"
+policy:
+  allow_implicit_invocation: false

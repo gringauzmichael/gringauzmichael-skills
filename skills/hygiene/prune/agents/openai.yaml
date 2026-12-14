@@ -1,0 +1,5 @@
+interface:
+  display_name: "Prune"
+  short_description: "Prune steering files and apply the verdicts"
+policy:
+  allow_implicit_invocation: false

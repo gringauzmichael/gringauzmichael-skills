@@ -1,0 +1,5 @@
+interface:
+  display_name: "Apply Drift Report"
+  short_description: "Apply one approved batch of a drift report"
+policy:
+  allow_implicit_invocation: false

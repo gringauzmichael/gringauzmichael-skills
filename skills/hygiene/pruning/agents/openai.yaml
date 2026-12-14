@@ -1,0 +1,3 @@
+interface:
+  display_name: "Pruning"
+  short_description: "Judge a steering file line by line with three tests"

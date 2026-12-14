@@ -1,0 +1,21 @@
+{
+  "name": "gringauzmichael-skills",
+  "version": "0.1.0",
+  "description": "Agent skills for keeping a repo's docs, steering files and skills true to the repo: a read-only, tiered drift audit, its batch applier, and pruning.",
+  "author": {
+    "name": "Michael Gringauz"
+  },
+  "keywords": [
+    "skills",
+    "hygiene",
+    "drift",
+    "pruning",
+    "docs"
+  ],
+  "skills": [
+    "./skills/hygiene/audit-drift",
+    "./skills/hygiene/apply-drift-report",
+    "./skills/hygiene/prune",
+    "./skills/hygiene/pruning"
+  ]
+}
