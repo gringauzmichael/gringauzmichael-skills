@@ -17,7 +17,7 @@ runs: 1
 context:
   scaffold_script: scaffold.sh
 execution:
-  model: claude-sonnet-5-5
+  model: claude-opus-5-5
   max_turns: 80
   timeout_seconds: 1800
   allowed_tools: [Read, Glob, Grep, Bash, Edit, Write, Agent, Skill]
