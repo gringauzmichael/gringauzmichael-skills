@@ -1,0 +1,19 @@
+name: db
+on: [push, pull_request]
+jobs:
+  pgtap:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y postgresql-client libtap-parser-sourcehandler-pgtap-perl
+      - run: psql "$DATABASE_URL" -c "create extension if not exists pgtap"
+      - run: ./scripts/apply.sh
+      - run: pg_prove -d "$DATABASE_URL" tests/*.sql

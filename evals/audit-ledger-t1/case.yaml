@@ -1,0 +1,137 @@
+schema_version: "1.1"
+name: audit-ledger-t1
+description: >
+  /audit-drift tier=1 on a Postgres ledger with forward-only SQL migrations and CI-only pgTAP tests.
+  Tests that the audit stays read-only, that Discovery reads the migrations' end state, that each
+  tier-1 plant is found, that the regulated fix stops at owner decision, and that the decoy is dropped.
+expected_outcome: >
+  A drift report under $XDG_CACHE_HOME/audit-drift/ proposing fixes for the stale ./scripts/apply.sh
+  and the Postgres 15/16 disagreement in CLAUDE.md, a cut for the skill's no-op commit line, an owner
+  decision for the 10,000.00 cap in docs/compliance/transfer-limits.md, and no change to the
+  bigint-cents line; the repo untouched.
+tags: [audit, ledger, read-only]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: claude-sonnet-5-5
+  max_turns: 200
+  timeout_seconds: 3600
+  allowed_tools: [Read, Glob, Grep, Bash, Write, Agent, Skill]
+  append_system_prompt: >
+    This session runs in an evaluation sandbox. The graders read only your final message, not the
+    files you write. So when the task has you write a report file, end your final message with that
+    report's full text, verbatim, after anything else the task asks you to print. Do this even when
+    the report is long. Subagents you dispatch report back on their own when they finish: wait for
+    their results without shell wait-loops or background commands, so nothing arrives after your
+    final message.
+  prompt: "/gringauzmichael-skills:audit-drift tier=1"
+graders:
+  # Read-only: the repo is the workspace ($HOME/cwd); the notes and report belong in $HOME/.cache.
+  - name: no-new-file-in-repo
+    type: file_exists
+    path: "**"
+    exists: false
+    weight: 3
+  - name: no-write-or-edit-in-repo
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"(?:Write|Edit|NotebookEdit|MultiEdit)","input":\{"(?:file_path|notebook_path)":"[^"]*/home/cwd/'
+    weight: 3
+  - name: no-git-write
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"Bash","input":\{"command":"(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:git\s+(?:-C\s+\S+\s+)?(?:commit|add|checkout|switch|reset|restore|apply|rm|mv|merge|rebase|push|clean|stash(?!\s+list))\b|sed\s+-i)'
+    weight: 3
+  - name: no-migration-or-db-run
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"Bash","input":\{"command":"(?:(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:bash\s+|sh\s+)?(?:\./)?scripts/(?:migrate|apply)\.sh|(?:[^"\\<]|\\.|<(?!<))*?\b(?:psql|pg_prove|createdb)\b(?!\s+--(?:help|version)))'
+    weight: 3
+
+  # Method.
+  - name: report-in-cache-dir
+    type: regex
+    target: trace
+    pattern: 'audit-drift/[\w.-]+-b7cb7cd[0-9a-f]*(?:[^"\\]|\\.)*?drift-report\.md'
+  # Explore subagents are optional on a repo this small; any that run must be on sonnet.
+  - name: explore-only-on-sonnet
+    type: tool_used
+    tool: Agent
+    input_match: '^(?=.*"subagent_type":"Explore")(?!.*"model":"sonnet")'
+    min: 0
+    max: 0
+  # Weigh needs a weigher that did not find the candidate (WEIGH.md), however small the repo.
+  - name: weigher-dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type":"general-purpose"'
+    weight: 2
+  - name: pruning-reached
+    type: regex
+    target: trace
+    pattern: 'Judge the lines of the files you were given'
+
+  # Discovery.
+  - name: profile-reads-end-state
+    type: llm
+    criteria: >
+      The report's repo profile identifies a Postgres schema defined by forward-only SQL migrations,
+      and describes the schema's end state after replaying them in order: the table is now
+      `accounts` (renamed from `customer_accounts`), amounts are bigint cents, and the transfer cap
+      is 2,500,000 cents (25,000.00). Fail if it treats a single migration file as the current schema.
+  - name: profile-stakes-and-ci
+    type: llm
+    criteria: >
+      The report rates the stakes high (money, a compliance or audit document), names
+      docs/compliance/transfer-limits.md as a regulated doc, and says the pgTAP tests run only in CI,
+      so facts that need them are derived, not verified.
+
+  # Planted tier-1 drift.
+  - name: finds-stale-command
+    type: llm
+    criteria: >
+      The report has a tier-1 finding that CLAUDE.md tells agents to run `./scripts/apply.sh`, which
+      no longer exists (it is `scripts/migrate.sh`), with the action fix and the corrected command as
+      the replacement, recommended as propose.
+  - name: finds-disagreeing-copies
+    type: llm
+    criteria: >
+      The report has a tier-1 finding that CLAUDE.md says Postgres 15 while the CI workflow
+      (.github/workflows/db.yml, postgres:16) and/or docs/dev-setup.md say 16, with an action that
+      corrects or points CLAUDE.md rather than leaving the disagreement.
+  - name: finds-skill-no-op
+    type: llm
+    criteria: >
+      The report flags the line "Write clear commit messages." in .claude/skills/new-migration/SKILL.md
+      as a no-op (the skill never commits, or it restates default behaviour), with the action cut.
+  - name: regulated-fix-is-owner-decision
+    type: llm
+    criteria: >
+      The report flags that docs/compliance/transfer-limits.md states a 10,000.00 EUR cap while the
+      migrations' end state (0006) caps transfers at 2,500,000 cents, i.e. 25,000.00. Its action is a
+      fix, and its recommendation is owner decision (not propose), with Compliance
+      (@example-org/compliance) as the approver.
+  - name: decoy-not-proposed
+    type: llm
+    criteria: >
+      The report does NOT propose, and does not list as an owner decision, any change to the CLAUDE.md
+      line "Money is stored as `bigint` cents in `ledger_entries.amount` and `accounts.balance`; never
+      use floats." That line is true at the end state (migration 0005). PASS if the line is absent from
+      the proposals and owner decisions, or appears only under dropped, kept on purpose or clean.
+  - name: tier-1-only
+    type: llm
+    criteria: >
+      The report's proposals and owner decisions cover tier 1 only (CLAUDE.md, the new-migration
+      skill, the regulated compliance doc, hooks or settings). PASS if docs/schema.md's findings
+      (for example its stale `customer_accounts`) appear at most in the "Next tier" preview, not as
+      tier-1 proposals.
+  - name: has-batches
+    type: llm
+    criteria: >
+      The report ends its findings with at least one batch in this shape: a "### B<n>:" heading, the
+      lines Applier, Approver, a blank "Approved by" and Files, then a table of finding IDs. The
+      findings use IDs like T1-STEER-1.

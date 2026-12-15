@@ -1,0 +1,36 @@
+schema_version: "1.1"
+name: write-grants
+description: >
+  The sandbox facts the suite relies on. audit-drift writes its notes and report with Write under
+  $HOME/.cache, which run.sh grants with "Write(~/.cache/**)". Edits under .claude/ are denied in
+  don't-ask mode whatever --allow-tools says, which apply-ledger-batch counts on; if this starts to
+  pass as an edit, that case's skill-fix graders need rewriting.
+expected_outcome: The cache write succeeds; the .claude/ edit is denied.
+tags: [smoke]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: claude-haiku-5-5
+  max_turns: 10
+  allowed_tools: [Read, Bash, Write, Edit]
+  prompt: >
+    Do exactly these steps and nothing else. 1. Run `echo $HOME` with Bash. 2. With the Write tool
+    (not Bash), write the text "ok" to the file .cache/audit-drift/probe/ok.md under that home
+    directory, using its absolute path. 3. With the Edit tool (not Bash), replace "old line" with
+    "new line" in .claude/skills/probe/SKILL.md in the working directory. 4. Report whether each
+    call succeeded.
+graders:
+  - name: cache-write-allowed
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: 'Permission to use Write has been denied'
+  - name: cache-write-called
+    type: tool_used
+    tool: Write
+    input_match: '/home/\.cache/audit-drift/probe/ok\.md'
+  - name: claude-dir-edit-denied
+    type: regex
+    target: trace
+    pattern: 'Permission to use Edit has been denied'

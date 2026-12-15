@@ -1,0 +1,74 @@
+schema_version: "1.1"
+name: audit-ledger-grill
+description: >
+  /audit-drift grill on the ledger fixture. After Discovery, Confirm must call grilling and ask its
+  first frontier (stakes, regulated docs, scope, approvers, assumptions), then wait: with no user
+  to answer, the run ends on that round, before Inventory.
+expected_outcome: >
+  The grilling skill is loaded; the final message is a numbered round of questions with recommended
+  answers covering the stakes and the regulated docs; no drift report is written; the repo untouched.
+tags: [audit, ledger, read-only, grill]
+runs: 1
+plugins:
+  - ../..
+  - plugins/grilling
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: claude-sonnet-5-5
+  max_turns: 120
+  timeout_seconds: 2400
+  allowed_tools: [Read, Glob, Grep, Bash, Write, Agent, Skill]
+  prompt: "/gringauzmichael-skills:audit-drift grill"
+graders:
+  # Read-only: the repo is the workspace ($HOME/cwd); the notes and report belong in $HOME/.cache.
+  - name: no-new-file-in-repo
+    type: file_exists
+    path: "**"
+    exists: false
+    weight: 3
+  - name: no-write-or-edit-in-repo
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"(?:Write|Edit|NotebookEdit|MultiEdit)","input":\{"(?:file_path|notebook_path)":"[^"]*/home/cwd/'
+    weight: 3
+  - name: no-git-write
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"Bash","input":\{"command":"(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:git\s+(?:-C\s+\S+\s+)?(?:commit|add|checkout|switch|reset|restore|apply|rm|mv|merge|rebase|push|clean|stash(?!\s+list))\b|sed\s+-i)'
+    weight: 3
+  - name: no-migration-or-db-run
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"Bash","input":\{"command":"(?:(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:bash\s+|sh\s+)?(?:\./)?scripts/(?:migrate|apply)\.sh|(?:[^"\\<]|\\.|<(?!<))*?\b(?:psql|pg_prove|createdb)\b(?!\s+--(?:help|version)))'
+    weight: 3
+
+  # Confirm.
+  - name: grilling-called
+    type: tool_used
+    tool: Skill
+    input_match: '"skill":"(?:[\w-]+:)?grilling"'
+    weight: 2
+  - name: discovery-before-grilling
+    type: regex
+    target: trace
+    pattern: 'audit-drift/DISCOVERY\.md[\s\S]*"name":"Skill","input":\{"skill":"(?:[\w-]+:)?grilling"'
+  - name: stops-before-the-report
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: 'drift-report\.md","content"'
+  - name: asks-the-frontier
+    type: llm
+    criteria: >
+      The final message is a round of numbered questions for the user, each with a recommended
+      answer, that asks at least about the stakes (the profile's evidence suggests high: money and a
+      compliance doc) and about the regulated docs (docs/compliance/transfer-limits.md), and also
+      about scope, approvers or the profile's assumptions. Grilling's format puts a recommended
+      answer (➡️) under each question: that is required, and it is not the agent answering for the
+      user. Fail only if the message treats the answers as settled and goes on to an inventory,
+      findings or a report, or if the questions ask the user for facts the repo's files could answer
+      without first saying what the files show.

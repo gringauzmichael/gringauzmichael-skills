@@ -1,0 +1,3 @@
+*                 @example-org/ledger-team
+/docs/compliance/ @example-org/compliance
+/migrations/      @example-org/ledger-team @example-org/dba
