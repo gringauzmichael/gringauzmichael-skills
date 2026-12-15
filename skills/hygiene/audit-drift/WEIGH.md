@@ -4,7 +4,7 @@ Every candidate proposes changing a repo where a wrong change can cost more than
 
 ## The weigher
 
-A `general-purpose` subagent on the session's model that did not find the candidate. Give it the claim, the location and the evidence pointers, and leave out the finder's reasoning. Its job is to **refute**: reproduce the evidence at the pinned commit, then build the strongest case for leaving the repo as it is. Batch candidates by file. A High candidate, or one that touches regulated docs or a guardrail, gets a weigher of its own.
+A `general-purpose` subagent on the session's model that did not find the candidate. Its value is independence, not a share of the work, so dispatch one in every tier, however small the repo. Give it the claim, the location and the evidence pointers, and leave out the finder's reasoning. Its job is to **refute**: reproduce the evidence at the pinned commit, then build the strongest case for leaving the repo as it is. Batch candidates by file. A High candidate, or one that touches regulated docs or a guardrail, gets a weigher of its own.
 
 ## The weigh record
 
@@ -18,7 +18,7 @@ A `general-purpose` subagent on the session's model that did not find the candid
   - **propose**: reproduced, the case against fails, and the loss is nil or has a new home;
   - **owner decision**: the change is sound, but whether its cost is worth paying is the approver's judgement;
   - **unsure**: the evidence or the line's purpose couldn't be settled;
-  - **drop**: refuted.
+  - **drop**: refuted by evidence that shows the finding wrong: a file, a line, a command's output. A purpose the line might serve is a case against, weighed into the other three.
 
 ## Rules
 
@@ -27,4 +27,4 @@ A `general-purpose` subagent on the session's model that did not find the candid
 - When the stakes are high, a change to regulated docs, guardrails, security, access, data handling or incident material is owner decision at most.
 - Rank by both sides: the finding's severity against the change's risk. High severity with a Low-risk change leads the report.
 
-Read every weigh record yourself, and re-weigh any whose recommendation its record doesn't support. Done when every candidate has a weigh record, every propose rests on reproduced evidence, and every drop names what refuted it.
+Read every weigh record yourself, and re-weigh any whose recommendation its record doesn't support. Done when every candidate has a weigh record from a weigher that did not find it, every propose rests on reproduced evidence, and every drop names what refuted it.
