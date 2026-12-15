@@ -11,7 +11,7 @@ Run the read-only checks the profile lists, across the whole repo, and record ea
 Through `Explore` subagents on `sonnet`, one per unit kind or document area, each given the profile and its slice of the inventory:
 - **Document → home.** Every unit name, path, command, flag, config key, signature and number a document states, checked against its home. Gone, renamed or changed is drift.
 - **Copies.** One fact in two homes. Copies that disagree are drift; copies that agree are a cache, a candidate when the lookup is cheap.
-- **Home → document.** Units that no document and no inline doc comment covers. Tier 2 takes hidden behaviour, since an agent that doesn't know it exists writes wrong code; tier 3 takes the rest.
+- **Home → document.** Units that no document and no inline doc comment covers. Tier 2 takes hidden behaviour, since an agent that doesn't know it exists writes wrong code; tier 3 takes the rest. Hidden behaviour is covered only when a document names it: a comment at its own home reaches only an agent already reading that file.
 - **Home → tests** (tier 3). Units no test references: one candidate per unit kind with the list, hidden behaviour first.
 
 ## 3c. Prune pass (tiers 1 and 2)

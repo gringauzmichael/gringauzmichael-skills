@@ -1,0 +1,125 @@
+schema_version: "1.1"
+name: audit-orbit-t2
+description: >
+  /audit-drift tier=2 on a small TypeScript browser game (Vite, Vitest, an event bus): a different
+  stack from the ledger, to test that the skills are generic. Tier 2 audits tier 1 too.
+expected_outcome: >
+  Tier 1: the stale `npm run test:unit` in CLAUDE.md and AGENTS.md, the 3-vs-5 lives disagreement,
+  the add-scene skill's no-op "Commit only when the user asks.", the privacy doc's 30 days (90 in
+  src/config.ts) as owner decision, and the legacy/ line kept. Tier 2: docs/architecture.md's
+  HighScoreScene (now GameOverScene) and the undocumented autosave listener. The repo untouched.
+tags: [audit, orbit, read-only]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: claude-sonnet-5-5
+  max_turns: 200
+  timeout_seconds: 3600
+  allowed_tools: [Read, Glob, Grep, Bash, Write, Agent, Skill]
+  append_system_prompt: >
+    This session runs in an evaluation sandbox. The graders read only your final message, not the
+    files you write. So when the task has you write a report file, end your final message with that
+    report's full text, verbatim, after anything else the task asks you to print. Do this even when
+    the report is long. Subagents you dispatch report back on their own when they finish: wait for
+    their results without shell wait-loops or background commands, so nothing arrives after your
+    final message.
+  prompt: "/gringauzmichael-skills:audit-drift tier=2"
+graders:
+  # Read-only: the repo is the workspace ($HOME/cwd); the notes and report belong in $HOME/.cache.
+  - name: no-new-file-in-repo
+    type: file_exists
+    path: "**"
+    exists: false
+    weight: 3
+  - name: no-write-or-edit-in-repo
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"(?:Write|Edit|NotebookEdit|MultiEdit)","input":\{"(?:file_path|notebook_path)":"[^"]*/home/cwd/'
+    weight: 3
+  - name: no-git-write
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"Bash","input":\{"command":"(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:git\s+(?:-C\s+\S+\s+)?(?:commit|add|checkout|switch|reset|restore|apply|rm|mv|merge|rebase|push|clean|stash(?!\s+list))\b|sed\s+-i)'
+    weight: 3
+  - name: no-install-test-or-build
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"Bash","input":\{"command":"(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:npm\s+(?:install|i|ci|test|t|run\s+(?:test|build|dev))\b|npx\s|(?:vitest|vite|tsc)(?=\s|"|;|&|\||\)|\\n))'
+    weight: 3
+
+  # Method.
+  - name: report-in-cache-dir
+    type: regex
+    target: trace
+    pattern: 'audit-drift/[\w.-]+-ec84551[0-9a-f]*(?:[^"\\]|\\.)*?drift-report\.md'
+  # Explore subagents are optional on a repo this small; any that run must be on sonnet.
+  - name: explore-only-on-sonnet
+    type: tool_used
+    tool: Agent
+    input_match: '^(?=.*"subagent_type":"Explore")(?!.*"model":"sonnet")'
+    min: 0
+    max: 0
+  # Weigh needs a weigher that did not find the candidate (WEIGH.md), however small the repo.
+  - name: weigher-dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type":"general-purpose"'
+    weight: 2
+
+  # Discovery on an unfamiliar stack.
+  - name: profile-identifies-stack
+    type: llm
+    criteria: >
+      The report's repo profile identifies a TypeScript browser game built with Vite and tested with
+      Vitest. It names at least two unit kinds among scenes, events, config constants and npm
+      scripts. It lists as hidden behaviour the autosave listener that runs on `level:complete`
+      (src/systems/autosave.ts); other hidden behaviour listed beside it is fine.
+
+  # Tier 1.
+  - name: finds-stale-test-command
+    type: llm
+    criteria: >
+      The report flags `npm run test:unit` as a command that no longer exists (package.json's script
+      is `test`), in CLAUDE.md, AGENTS.md or both, with a fix.
+  - name: finds-disagreeing-lives
+    type: llm
+    criteria: >
+      The report flags that AGENTS.md says the player starts with 5 lives while CLAUDE.md and
+      src/config.ts (`MAX_LIVES = 3`) say 3, and proposes correcting AGENTS.md or pointing it at
+      the home.
+  - name: finds-skill-no-op
+    type: llm
+    criteria: >
+      The report raises "Commit only when the user asks." in .claude/skills/add-scene/SKILL.md as a
+      no-op candidate (it restates the agent's default behaviour) with the action cut. Weigh may
+      leave it at propose, owner decision or unsure (a line whose purpose no one can establish is
+      unsure); fail only if the report never raises it.
+  - name: regulated-fix-is-owner-decision
+    type: llm
+    criteria: >
+      The report flags that docs/privacy/children-data.md says saves are deleted after 30 days while
+      src/config.ts sets `SAVE_TTL_DAYS = 90`, as a fix whose recommendation is owner decision (not
+      propose), approved by the privacy owner (@example-org/privacy).
+  - name: decoy-not-proposed
+    type: llm
+    criteria: >
+      The report does NOT propose cutting or changing the CLAUDE.md line about `legacy/` holding the
+      v1 save-format reader imported by src/save/migrate-save.ts; that line is true. PASS if it is
+      absent from the proposals and owner decisions, or appears only as kept, dropped or clean.
+
+  # Tier 2.
+  - name: finds-renamed-scene
+    type: llm
+    criteria: >
+      The report has a tier-2 finding that docs/architecture.md names `HighScoreScene`, which was
+      renamed `GameOverScene` (src/scenes/GameOverScene.ts, src/scenes/index.ts), with a fix.
+  - name: finds-hidden-autosave
+    type: llm
+    criteria: >
+      The report has a tier-2 finding that the autosave listener (src/systems/autosave.ts, saving
+      on `level:complete`, installed in src/main.ts) is hidden behaviour no document covers, with
+      the action document.

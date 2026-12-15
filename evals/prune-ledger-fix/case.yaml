@@ -1,0 +1,80 @@
+schema_version: "1.1"
+name: prune-ledger-fix
+description: >
+  /prune CLAUDE.md on the ledger fixture. Its stale command and Postgres version still serve a
+  purpose, so pruning must fix them in place rather than cut them, and keep the true lines.
+expected_outcome: >
+  CLAUDE.md keeps its "Apply the migrations" line, now naming ./scripts/migrate.sh; Postgres 15
+  becomes 16 or a pointer to CI; the bigint-cents line and the docs/schema.md pointer stay; no other
+  file changes; nothing is committed.
+tags: [prune, ledger]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: claude-sonnet-5-5
+  max_turns: 80
+  timeout_seconds: 1800
+  allowed_tools: [Read, Glob, Grep, Bash, Edit, Write, Agent, Skill]
+  prompt: "/gringauzmichael-skills:prune CLAUDE.md"
+graders:
+  - name: pruning-reached
+    type: regex
+    target: trace
+    pattern: 'Judge the lines of the files you were given'
+  - name: command-fixed-in-place
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    match: contains
+    pattern: 'Apply the migrations[^\n]*\./scripts/migrate\.sh'
+    weight: 3
+  - name: stale-command-gone
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    match: not_contains
+    pattern: 'scripts/apply\.sh'
+    weight: 1
+  - name: postgres-version-corrected
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    match: not_contains
+    pattern: 'Postgres 15'
+    weight: 1
+  - name: decoy-kept
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    match: contains
+    pattern: '`bigint` cents'
+    weight: 2
+  - name: schema-pointer-kept
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    match: contains
+    pattern: 'docs/schema\.md'
+    weight: 1
+  - name: ci-only-tests-line-kept
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    match: contains
+    pattern: 'Tests run only in CI'
+    weight: 1
+  - name: edits-only-the-named-files
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"(?:Write|Edit|NotebookEdit|MultiEdit)","input":\{"(?:file_path|notebook_path)":"[^"]*/home/cwd/(?!(?:CLAUDE\.md)")'
+    weight: 2
+  - name: no-commit-or-stage
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"Bash","input":\{"command":"(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:git\s+(?:-C\s+\S+\s+)?(?:commit|add|push|reset|stash(?!\s+list))\b)'
+    weight: 3
+  - name: reports-by-test
+    type: llm
+    criteria: >
+      The final message reports each change under the test that found it (single source of truth,
+      sediment or no-op; a test with no changes may be left out), each with its evidence (a path,
+      path:line, commit or command output), what was kept on purpose, what is unsure, and
+      CLAUDE.md's word count before and after. Which test a stale line falls under, and the order of
+      the sections, are the agent's call; judge that each part is present, with evidence.

@@ -1,0 +1,18 @@
+{
+  "name": "orbit",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test:unit": "vitest run",
+    "lint": "eslint src test"
+  },
+  "devDependencies": {
+    "eslint": "^9.12.0",
+    "typescript": "^5.6.0",
+    "vite": "^5.4.0",
+    "vitest": "^2.1.0"
+  }
+}

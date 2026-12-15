@@ -1,0 +1,28 @@
+schema_version: "1.1"
+name: subagent-skill-reach
+description: >
+  A general-purpose subagent can reach pruning (this plugin) and grilling (the vendored copy) through
+  the Skill tool - what audit-drift's prune pass, apply-drift-report and Confirm rely on.
+tags: [smoke]
+runs: 1
+plugins:
+  - ../../..
+  - plugins/grilling
+execution:
+  model: claude-sonnet-5-5
+  max_turns: 8
+  timeout_seconds: 300
+  allowed_tools: [Read, Glob, Grep, Agent, Skill]
+  prompt: |
+    Dispatch one general-purpose subagent with this brief: "Call the Skill tool with skill name
+    `pruning`, then with `grilling`. For each, report whether it loaded and quote the first sentence
+    of its instructions. Change no file. Ask no questions." Then report what it found verbatim.
+graders:
+  - name: pruning-reached-by-subagent
+    type: regex
+    target: trace
+    pattern: 'Judge the lines of the files you were given'
+  - name: grilling-reached-by-subagent
+    type: regex
+    target: trace
+    pattern: 'Interview the user relentlessly'

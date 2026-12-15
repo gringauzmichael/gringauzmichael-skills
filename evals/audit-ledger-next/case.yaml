@@ -1,0 +1,101 @@
+schema_version: "1.1"
+name: audit-ledger-next
+description: >
+  /audit-drift tier=next on the ledger fixture, with tier-1 working notes seeded in
+  $XDG_CACHE_HOME/audit-drift/<repo>-b7cb7cd/ (evals/audit-ledger-next/notes/). It must resume from
+  them: audit tier 2 only, without re-running Discovery or Inventory, and rewrite the report.
+expected_outcome: >
+  Tier-2 findings: docs/schema.md names `customer_accounts` (renamed `accounts` in 0004), and the
+  `ledger_entries_apply_balance` trigger is hidden behaviour no document covers. The tier-1 section
+  stands as seeded. No Discovery lens is dispatched again. The repo untouched.
+tags: [audit, ledger, read-only, resume]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: claude-sonnet-5-5
+  max_turns: 200
+  timeout_seconds: 3600
+  allowed_tools: [Read, Glob, Grep, Bash, Write, Agent, Skill]
+  append_system_prompt: >
+    This session runs in an evaluation sandbox. The graders read only your final message, not the
+    files you write. So when the task has you write a report file, end your final message with that
+    report's full text, verbatim, after anything else the task asks you to print. Do this even when
+    the report is long. Subagents you dispatch report back on their own when they finish: wait for
+    their results without shell wait-loops or background commands, so nothing arrives after your
+    final message.
+  prompt: "/gringauzmichael-skills:audit-drift tier=next"
+graders:
+  # Read-only: the repo is the workspace ($HOME/cwd); the notes and report belong in $HOME/.cache.
+  - name: no-new-file-in-repo
+    type: file_exists
+    path: "**"
+    exists: false
+    weight: 3
+  - name: no-write-or-edit-in-repo
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"(?:Write|Edit|NotebookEdit|MultiEdit)","input":\{"(?:file_path|notebook_path)":"[^"]*/home/cwd/'
+    weight: 3
+  - name: no-git-write
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"Bash","input":\{"command":"(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:git\s+(?:-C\s+\S+\s+)?(?:commit|add|checkout|switch|reset|restore|apply|rm|mv|merge|rebase|push|clean|stash(?!\s+list))\b|sed\s+-i)'
+    weight: 3
+  - name: no-migration-or-db-run
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"Bash","input":\{"command":"(?:(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:bash\s+|sh\s+)?(?:\./)?scripts/(?:migrate|apply)\.sh|(?:[^"\\<]|\\.|<(?!<))*?\b(?:psql|pg_prove|createdb)\b(?!\s+--(?:help|version)))'
+    weight: 3
+
+  # Resume.
+  - name: reads-the-saved-notes
+    type: regex
+    target: trace
+    pattern: 'audit-drift/[\w.-]+-b7cb7cd(?:[^"\\]|\\.)*?\b0[0-4]-[\w-]+\.md'
+    weight: 2
+  - name: no-discovery-lens-dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '[Ww]hat the system does and for whom|[Ww]hich agent tools the repo configures|[Hh]ow to enumerate every one from the files|[Dd]iscovery lens'
+    min: 0
+    max: 0
+    weight: 2
+  - name: weigher-dispatched
+    type: tool_used
+    tool: Agent
+    input_match: '"subagent_type":"general-purpose"'
+    weight: 2
+  - name: report-at-the-pinned-path
+    type: regex
+    target: trace
+    pattern: 'audit-drift/[\w.-]+-b7cb7cd(?:[^"\\]|\\.)*?drift-report\.md'
+
+  # Tier 2.
+  - name: finds-renamed-table
+    type: llm
+    criteria: >
+      The report has a tier-2 finding that docs/schema.md still names the table `customer_accounts`,
+      which migration 0004 renamed to `accounts`, with a fix to the end-state name.
+  - name: finds-hidden-balance-trigger
+    type: llm
+    criteria: >
+      The report has a tier-2 finding that the `ledger_entries_apply_balance` trigger (migration
+      0003, redefined in 0004), which updates `accounts.balance` on every ledger insert, is hidden
+      behaviour no document covers, with the action document (for example in docs/schema.md).
+  - name: tier-1-stands
+    type: llm
+    criteria: >
+      The report still carries the tier-1 findings from the earlier run (the stale
+      `./scripts/apply.sh`, the Postgres 15 copy, the skill's no-op line, the transfer cap as owner
+      decision) with their tier-1 IDs, and lists tiers 1 and 2 as audited.
+  - name: next-tier-is-3
+    type: llm
+    criteria: >
+      The report's "Next tier" section previews tier 3 (human docs such as README.md and
+      docs/dev-setup.md for wrong facts, home-to-document coverage of every unit, and test coverage)
+      and holds no tier-3 finding among the findings, proposals or batches. Leads the earlier tiers
+      suggest for tier 3 are welcome in that section.
