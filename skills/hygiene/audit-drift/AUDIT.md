@@ -16,7 +16,7 @@ Through `Explore` subagents on `sonnet`, one per unit kind or document area, eac
 
 ## 3c. Prune pass (tiers 1 and 2)
 
-**Steering files.** Through `general-purpose` subagents on the session's model, one per file, each told to call the Skill tool with "pruning", given the profile's homes, and told to judge only. Go in rank order. Each fix, cut, point or move verdict becomes a candidate, its quoted line and replacement carried over; each unsure verdict becomes an unsure candidate.
+**Steering files.** Through `general-purpose` subagents on the session's model, one per file, each told to call the Skill tool with "pruning", given the profile's homes, and told to judge only. Go in rank order. Each fix, cut, point or move verdict becomes a candidate, its quoted line and replacement carried over; each unsure verdict becomes an unsure candidate. A keep stays a keep: a change offered on a line that is true is not a candidate.
 
 **Skills, subagents and commands** (tier 1). For each one, check that:
 - its description triggers on the tasks its body handles, and on no others;

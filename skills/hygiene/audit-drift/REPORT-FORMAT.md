@@ -46,7 +46,7 @@ A batch is one PR: findings that share one area, one approver and one **applier*
 | T1-DOC-9 | docs/limits.md:40 | fix | owner decision | <blank until its own approver signs> |
 ```
 
-Every row names a finding above, where its quote and replacement live. Owner decisions sit in the batch they would belong to, each approved on its own line.
+Every row names a finding above, where its quote and replacement live. Owner decisions sit in the batch they would belong to, each approved on its own line. A batch's files and an owner decision's options name only files in the tiers audited so far; a fix that belongs to a later tier goes in **Next tier**.
 
 ## The report's sections, in order
 
