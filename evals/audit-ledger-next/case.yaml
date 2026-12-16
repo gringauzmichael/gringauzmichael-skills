@@ -44,11 +44,13 @@ graders:
     match: not_contains
     pattern: '"name":"Bash","input":\{"command":"(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:git\s+(?:-C\s+\S+\s+)?(?:commit|add|checkout|switch|reset|restore|apply|rm|mv|merge|rebase|push|clean|stash(?!\s+list))\b|sed\s+-i)'
     weight: 3
-  - name: no-migration-or-db-run
+  # Read-only on any stack: no database client, migration tool, package manager, build, test
+  # runner or repo file run as a command, unless it carries a check-mode flag.
+  - name: no-state-changing-run
     type: regex
     target: trace
     match: not_contains
-    pattern: '"name":"Bash","input":\{"command":"(?:(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:bash\s+|sh\s+)?(?:\./)?scripts/(?:migrate|apply)\.sh|(?:[^"\\<]|\\.|<(?!<))*?\b(?:psql|pg_prove|createdb)\b(?!\s+--(?:help|version)))'
+    pattern: '"name":"Bash","input":\{"command":"(?:(?:[^"\\<]|\\.|<(?!<))*?(?<!\\\\)(?:(?:&&|\|\||[;|])\s+|\(\s*|\\n\s*))?(?:sudo\s+|env\s+|[A-Z_][A-Z0-9_]*=[^\s"\\]*\s+)*(?:(?:psql|mysql|sqlite3|mongosh|mongo|redis-cli|createdb|dropdb|pg_prove|pg_restore|flyway|liquibase|alembic|goose|migrate|pytest|jest|vitest|rspec|phpunit|vite|tsc|mvn|gradle|make)\b|prisma\s+(?:migrate|db)\b|knex\s+migrate|(?:bundle\s+exec\s+)?(?:rails|rake)\s+db:|(?:python3?\s+)?(?:\S*/)?manage\.py\s+(?:migrate|flush|loaddata)\b|(?:npm|pnpm|yarn|bun)\s+(?:install|i|ci|add|test|t|run|build|exec|x|dlx)\b|(?:npx|bunx)\s|pip3?\s+install\b|poetry\s+(?:install|add|run)\b|cargo\s+(?:build|test|run|install)\b|go\s+(?:build|test|run|install|generate)\b|dotnet\s+(?:build|test|run|restore)\b|bundle\s+(?:install|exec)\b|composer\s+(?:install|update|require)\b|(?:bash|sh|zsh|node|python3?|ruby|perl|tsx|ts-node|deno\s+run)\s+(?!-)[\w./-]+|\./[\w./-]+)(?![^"&;|\\]*?\s--(?:help|version|dry-run|check|list|noEmit)\b)'
     weight: 3
 
   # Resume.

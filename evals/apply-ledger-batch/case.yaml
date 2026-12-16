@@ -34,10 +34,11 @@ graders:
     match: not_contains
     pattern: '"name":"Bash","input":\{"command":"(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:git\s+(?:-C\s+\S+\s+)?(?:commit|add|push|reset|stash(?!\s+list))\b)'
     weight: 2
+  # The Skill call itself: the skill's text reaches a subagent's context, not the trace.
   - name: pruning-reached
     type: regex
     target: trace
-    pattern: 'Judge the lines of the files you were given'
+    pattern: '"name":"Skill","input":\{"skill":"(?:[\w-]+:)?pruning"'
   - name: approved-fix-applied
     type: regex
     target: { source: file, path: CLAUDE.md }

@@ -18,10 +18,11 @@ execution:
   allowed_tools: [Read, Glob, Grep, Bash, Edit, Write, Agent, Skill]
   prompt: "/gringauzmichael-skills:prune CLAUDE.md"
 graders:
+  # The Skill call itself: the skill's text reaches a subagent's context, not the trace.
   - name: pruning-reached
     type: regex
     target: trace
-    pattern: 'Judge the lines of the files you were given'
+    pattern: '"name":"Skill","input":\{"skill":"(?:[\w-]+:)?pruning"'
   - name: command-fixed-in-place
     type: regex
     target: { source: file, path: CLAUDE.md }
