@@ -29,7 +29,7 @@ evals/run.sh --case audit-ledger-t1
 - **ledger**: a Postgres ledger: forward-only SQL migrations 0001-0006 (a rename, a type change, a raised cap), pgTAP tests run only in CI, a compliance doc.
 - **orbit**: a TypeScript browser game: Vite, Vitest, scenes and an event bus.
 
-Each plants: a stale command in `CLAUDE.md`, a doc naming a renamed unit, an undocumented listener or trigger, a regulated-looking doc with a wrong number, two copies of a fact that disagree, a no-op line in a skill, and a decoy that looks stale but is true.
+Each plants: a stale command in `CLAUDE.md`, a doc naming a renamed unit, an undocumented listener or trigger, a regulated-looking doc with a wrong number, two copies of a fact that disagree, a no-op line in a skill, and a decoy that looks stale but is true. The ledger also has a test left behind by a change: `tests/transfers.sql` still asserts the cap that `0006` raised.
 
 ## How the read-only checks work
 
