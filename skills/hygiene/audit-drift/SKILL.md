@@ -38,7 +38,7 @@ The audit is **read-only**, for you and for every subagent:
 ## Subagents
 
 Split work wherever it divides into independent parts; keep the merging and the judgement yourself.
-- Searching, enumerating and classifying (Discovery, Inventory, the probes of the Audit): read-only search subagents (`Explore`) on `sonnet`, in parallel.
+- Searching, enumerating and classifying (Discovery, Inventory, the probes of the Audit): read-only search subagents (`Explore`) on `sonnet`, in parallel. A repo under 100 tracked files (`git ls-files | wc -l`) you search yourself: a subagent's brief would cost more than the search.
 - Judgement (the prune pass of the Audit, all of Weigh): `general-purpose` subagents on the session's model, briefed read-only.
 - A subagent starts cold, so every brief is self-contained: the scope, the pinned commit, the guardrails above word for word, the repo profile once it exists, the task, and the return format. Ask for evidence on every claim (`path:line`, or the command and its output) and for "unknown" over a guess.
 - Size each share so it finishes with room to spare: one lens, one area, one unit kind, or a few dozen files.
