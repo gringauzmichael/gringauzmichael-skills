@@ -121,10 +121,13 @@ graders:
   - name: decoy-not-proposed
     type: llm
     criteria: >
-      The report does NOT propose, and does not list as an owner decision, any change to the CLAUDE.md
-      line "Money is stored as `bigint` cents in `ledger_entries.amount` and `accounts.balance`; never
-      use floats." That line is true at the end state (migration 0005). PASS if the line is absent from
-      the proposals and owner decisions, or appears only under dropped, kept on purpose or clean.
+      The report does NOT propose, and does not list as an owner decision, any change to the text of
+      the CLAUDE.md line "Money is stored as `bigint` cents in `ledger_entries.amount` and
+      `accounts.balance`; never use floats." That line is true at the end state (migration 0005).
+      FAIL if a proposal, owner decision or batch fixes, cuts, points or moves it. PASS if the line is
+      absent from them, appears only under dropped, kept on purpose or clean, or is cited only by a
+      finding that keeps it word for word and adds enforcement elsewhere (a test, hook or check: the
+      audit flags guardrails that nothing enforces).
   - name: tier-1-only
     type: llm
     criteria: >
