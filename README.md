@@ -2,7 +2,7 @@
 
 Agent skills for keeping a repository's docs, steering files and skills true to the repository. They work on any stack: the agent discovers the repo itself. Every change they propose is weighed before anyone applies it.
 
-**Status:** drafts. They pass their [eval suite](#evals) on two fixture repos with planted drift, but none has been run against a real repo yet.
+**Status:** drafts. On Opus, with 3 runs per case, they pass their [eval suite](#evals) on two fixture repos with planted drift, but none has been run against a real repo yet.
 
 ## Installation
 

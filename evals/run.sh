@@ -15,6 +15,6 @@ exec claude plugin eval "$repo" \
   --runs 1 \
   --concurrency 3 \
   --judge-model sonnet \
-  --max-cost-usd 20 \
+  --max-cost-usd 30 \
   --no-publish \
   "$@"

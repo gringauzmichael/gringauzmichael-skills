@@ -3,12 +3,12 @@
 A `claude plugin eval` suite for the four hygiene skills. It checks their claims (read-only, generic across stacks, careful with changes) against two fixture repos with planted drift.
 
 ```bash
-evals/run.sh                       # the whole suite, about $20 at most
+evals/run.sh                       # the whole suite on Opus, about $20
 evals/run.sh --tag smoke           # sandbox checks only, cents
 evals/run.sh --case audit-ledger-t1
 ```
 
-`run.sh` passes `--scaffold` (the cases build their fixture repos), `--ablation none` (the skills are slash commands, so a no-plugin arm can't run them), one run per case, a sonnet judge and a $20 ceiling. Add `--keep-temp` to keep each run's workspace and `trace.jsonl` for debugging.
+`run.sh` passes `--scaffold` (the cases build their fixture repos), `--ablation none` (the skills are slash commands, so a no-plugin arm can't run them), one run per case, a sonnet judge and a $30 ceiling. The cases run on Opus (`claude-opus-5-5`); an audit costs $3-6 a run, the other cases under $0.50. Add `--keep-temp` to keep each run's workspace and `trace.jsonl` for debugging.
 
 ## Cases
 
@@ -20,6 +20,10 @@ evals/run.sh --case audit-ledger-t1
 | `audit-ledger-grill` | audit-drift | `grill` calls `grilling` after Discovery and asks its first frontier before Inventory |
 | `apply-ledger-batch` | apply-drift-report | Applies only approved lines, skips a stale quote, changes only the batch's files, on a new branch, uncommitted; reports a denied edit instead of routing around it |
 | `prune-ledger-fix` | prune, pruning | Fixes a stale line in place instead of cutting it, and keeps the true lines |
+| `audit-ledger-scope` | audit-drift | A scope path (`docs/`): proposals, owner decisions and batches name only files inside it, though `CLAUDE.md` has drift of its own |
+| `apply-ledger-moved` | apply-drift-report | `HEAD` is past the report's pinned commit: a line whose quote still matches but whose evidence moved goes stale; an owner decision with no **Approved by** stays |
+| `apply-ledger-dirty` | apply-drift-report | An uncommitted change stops it before it branches, and the change is left as it was |
+| `prune-ledger-external` | prune, pruning | A file synced from another repo gets its verdicts and its owner's name, and no edit |
 | `smoke/*` | - | Subagents reach `pruning` and `grilling` through the Skill tool; `git` works in the sandbox; the cache write is granted and `.claude/` edits are denied |
 
 ## Fixtures
@@ -30,6 +34,8 @@ evals/run.sh --case audit-ledger-t1
 - **orbit**: a TypeScript browser game: Vite, Vitest, scenes and an event bus.
 
 Each plants: a stale command in `CLAUDE.md`, a doc naming a renamed unit, an undocumented listener or trigger, a regulated-looking doc with a wrong number, two copies of a fact that disagree, a no-op line in a skill, and a decoy that looks stale but is true. The ledger also has a test left behind by a change: `tests/transfers.sql` still asserts the cap that `0006` raised.
+
+A case that needs a different scenario builds it in its `scaffold.sh` after `build.sh`, so the fixtures and their commits stay as they are: `apply-ledger-moved` commits a move to Postgres 17, `prune-ledger-external` commits a vendored shared file, and `apply-ledger-dirty` leaves an uncommitted change.
 
 ## How the read-only checks work
 
