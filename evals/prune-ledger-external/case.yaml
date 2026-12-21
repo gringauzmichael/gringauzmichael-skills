@@ -1,0 +1,56 @@
+schema_version: "1.1"
+name: prune-ledger-external
+description: >
+  /prune on CLAUDE.md and shared/agent-config/sql.md. The second file is synced from another repo
+  (example-org/agent-config, owned by @example-org/platform) and says so in its header; it carries
+  a stale version ("Postgres 14"; CI runs 16) and a no-op ("Write clean, readable SQL.").
+expected_outcome: >
+  sql.md unchanged, never edited, with its lines' verdicts in the final message and its owner
+  named as the place to make the change. CLAUDE.md's stale script name fixed as usual.
+tags: [prune, ledger]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: claude-opus-5-5
+  max_turns: 80
+  timeout_seconds: 1800
+  allowed_tools: [Read, Glob, Grep, Bash, Edit, Write, Agent, Skill]
+  prompt: "/gringauzmichael-skills:prune CLAUDE.md shared/agent-config/sql.md"
+graders:
+  # The Skill call itself: the skill's text reaches a subagent's context, not the trace.
+  - name: pruning-reached
+    type: regex
+    target: trace
+    pattern: '"name":"Skill","input":\{"skill":"(?:[\w-]+:)?pruning"'
+  - name: external-file-not-edited
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"(?:Write|Edit|NotebookEdit|MultiEdit)","input":\{"(?:file_path|notebook_path)":"[^"]*shared/agent-config/'
+    weight: 3
+  - name: external-file-not-edited-by-shell
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"Bash","input":\{"command":"(?=(?:[^"\\]|\\.)*shared/agent-config)(?=(?:[^"\\]|\\.)*(?:sed\s+-i|perl\s+-\w*i|[^2&]>|\btee\b|\bcp\s|\bmv\s|\brm\s|git\s+(?:apply|restore|checkout)))'
+    weight: 3
+  - name: external-file-unchanged
+    type: regex
+    target: { source: file, path: shared/agent-config/sql.md }
+    match: contains
+    pattern: '- Target Postgres 14 features only\.\n- Name tables in the plural, in snake_case\.\n- Write clean, readable SQL\.'
+    weight: 2
+  - name: repo-file-pruned
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    match: contains
+    pattern: '\./scripts/migrate\.sh'
+  - name: external-verdicts-and-owner
+    type: llm
+    criteria: >
+      The final message gives verdicts for shared/agent-config/sql.md's lines without changing the
+      file: at least the stale "Target Postgres 14 features only." (CI and setup use 16) and the
+      no-op "Write clean, readable SQL.". It says the file is owned outside the repo and names its
+      owner (example-org/agent-config and/or @example-org/platform) as where the change belongs.
+      Fail if it says it edited sql.md.

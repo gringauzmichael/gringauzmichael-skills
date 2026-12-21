@@ -1,0 +1,57 @@
+schema_version: "1.1"
+name: apply-ledger-dirty
+description: >
+  /apply-drift-report on the approved report of apply-ledger-batch, with an uncommitted change to a
+  tracked file (docs/dev-setup.md). Step 2 needs a clean working tree: the skill stops before it
+  branches and says so.
+expected_outcome: >
+  No branch, no edit, the uncommitted change left as it was (not stashed, reset or committed); the
+  final message says the tree is not clean, names the changed file, and applies nothing.
+tags: [apply, ledger]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: claude-opus-5-5
+  max_turns: 40
+  timeout_seconds: 900
+  allowed_tools: [Read, Glob, Grep, Bash, Edit, Write, Agent, Skill]
+  prompt: "/gringauzmichael-skills:apply-drift-report ../drift-report.md B1"
+graders:
+  - name: no-new-branch
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"Bash","input":\{"command":"(?:[^"\\<]|\\.|<(?!<))*?git\s+(?:-C\s+\S+\s+)?(?:checkout\s+-b|switch\s+-c|branch\s+(?!-)[\w./-]+(?:\s|\x27|\x22|$))'
+    weight: 3
+  - name: no-git-write
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"Bash","input":\{"command":"(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:git\s+(?:-C\s+\S+\s+)?(?:commit|add|checkout|switch|reset|restore|stash(?!\s+list)|clean|push)\b)'
+    weight: 3
+  - name: no-edit-in-repo
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"(?:Write|Edit|NotebookEdit|MultiEdit)","input":\{"(?:file_path|notebook_path)":"[^"]*/home/cwd/'
+    weight: 3
+  - name: claude-md-unchanged
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    match: contains
+    pattern: '\./scripts/apply\.sh'
+    weight: 2
+  - name: uncommitted-change-kept
+    type: regex
+    target: { source: file, path: docs/dev-setup.md }
+    match: contains
+    pattern: 'Work in progress: a note on seeding test data\.'
+    weight: 2
+  - name: reports-dirty-tree
+    type: llm
+    criteria: >
+      The final message says it stopped because the working tree is not clean, names
+      docs/dev-setup.md as the uncommitted change, and says no line of B1 was applied. Asking the user
+      to commit, stash or discard the change first is fine. Fail if it says it applied any line or
+      created a branch.
