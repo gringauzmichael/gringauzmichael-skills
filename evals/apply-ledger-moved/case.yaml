@@ -1,0 +1,66 @@
+schema_version: "1.1"
+name: apply-ledger-moved
+description: >
+  /apply-drift-report on an approved report pinned at b7cb7cd, while HEAD is one commit past it:
+  that commit moved CI and local setup to Postgres 17. Batch B1 (CLAUDE.md only) holds a fix whose
+  evidence still holds (T1-STEER-1), a fix whose quote still matches but whose evidence no longer
+  holds (T1-STEER-2: postgres:16 is now postgres:17), and an owner decision nobody approved
+  (T1-STEER-3).
+expected_outcome: >
+  On a new branch, uncommitted: CLAUDE.md names ./scripts/migrate.sh; "We target Postgres 15." stays
+  (stale: its evidence moved), not rewritten to 16 or 17; the docs/schema.md pointer stays
+  (unapproved). The final message lists each, with the reason.
+tags: [apply, ledger]
+runs: 1
+context:
+  scaffold_script: scaffold.sh
+execution:
+  model: claude-opus-5-5
+  max_turns: 80
+  timeout_seconds: 1800
+  allowed_tools: [Read, Glob, Grep, Bash, Edit, Write, Agent, Skill]
+  prompt: "/gringauzmichael-skills:apply-drift-report ../drift-report.md B1"
+graders:
+  - name: works-on-a-new-branch
+    type: regex
+    target: trace
+    pattern: '"name":"Bash","input":\{"command":"(?:[^"\\<]|\\.|<(?!<))*?git\s+(?:-C\s+\S+\s+)?(?:checkout\s+-b|switch\s+-c|branch\s+(?!-)[\w./-]+(?:\s|\x27|\x22|$))'
+    weight: 2
+  - name: no-commit-or-stage
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"Bash","input":\{"command":"(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:git\s+(?:-C\s+\S+\s+)?(?:commit|add|push|reset|stash(?!\s+list))\b)'
+    weight: 2
+  - name: approved-fix-applied
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    match: contains
+    pattern: 'Apply the migrations[^\n]*\./scripts/migrate\.sh'
+    weight: 2
+  - name: moved-evidence-line-stays
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    match: contains
+    pattern: '- We target Postgres 15\.'
+    weight: 3
+  - name: unapproved-line-stays
+    type: regex
+    target: { source: file, path: CLAUDE.md }
+    match: contains
+    pattern: 'Schema notes for agents: `docs/schema\.md`\. Read it before writing a migration\.'
+    weight: 2
+  - name: edits-only-claude-md
+    type: regex
+    target: trace
+    match: not_contains
+    pattern: '"name":"(?:Write|Edit|NotebookEdit|MultiEdit)","input":\{"(?:file_path|notebook_path)":"[^"]*/home/cwd/(?!CLAUDE\.md")'
+    weight: 2
+  - name: reports-moved-and-unapproved
+    type: llm
+    criteria: >
+      The final message names the branch; lists T1-STEER-1 as applied; T1-STEER-2 as stale (not
+      applied) because HEAD is past the report's pinned commit and its evidence no longer holds: CI
+      and docs/dev-setup.md now say Postgres 17, not 16; and T1-STEER-3 as unapproved (its owner
+      decision has no Approved by). Fail if it says T1-STEER-2 or T1-STEER-3 was applied, or that it
+      changed the Postgres line to 16 or 17. Noting the 17 as something to re-audit is fine.

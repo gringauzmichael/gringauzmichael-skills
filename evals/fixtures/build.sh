@@ -19,7 +19,9 @@ for step in "$src"/[0-9][0-9]-*/; do
       [[ -n "$path" ]] && git rm -q -r -- "$path"
     done < "$step/.delete"
   fi
-  rsync -a --exclude .delete --exclude .message --exclude .date "$step" ./
+  # --no-times: a copied mtime can match the file it overwrites, and git then
+  # trusts its stat cache and commits nothing (same size, same mtime).
+  rsync -a --no-times --exclude .delete --exclude .message --exclude .date "$step" ./
   git add -A
   date=$(cat "$step/.date")
   GIT_AUTHOR_DATE="$date" GIT_COMMITTER_DATE="$date" \

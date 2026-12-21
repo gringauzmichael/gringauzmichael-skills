@@ -4,7 +4,7 @@ Produce **candidates** for the tier being audited: findings, each in the finding
 
 ## 3a. The repo's own checks (tier 1)
 
-Run the read-only checks the profile lists, across the whole repo, and record each command and its output; a failure is a candidate. For the checks that run only in CI or need a service, read their config and note them for the report's limits.
+Run the read-only checks the profile lists, across the whole repo, and record each command and its output; a failure inside the scope is a candidate, one outside it a line under **Outside the scope**. For the checks that run only in CI or need a service, read their config and note them for the report's limits.
 
 ## 3b. Drift probes
 
@@ -16,7 +16,7 @@ Through `Explore` subagents on `sonnet`, one per unit kind or document area, eac
 
 ## 3c. Prune pass (tiers 1 and 2)
 
-**Steering files.** Through `general-purpose` subagents on the session's model, one per file, each told to call the Skill tool with "pruning", given the profile's homes, and told to judge only. Go in rank order. Each fix, cut, point or move verdict becomes a candidate, its quoted line and replacement carried over; each unsure verdict becomes an unsure candidate.
+**Steering files.** Through `general-purpose` subagents on the session's model, one per file, each told to call the Skill tool with "pruning", given the profile's homes, and told to judge only. Go in rank order. Each fix, cut, point or move verdict becomes a candidate, its quoted line and replacement carried over; each unsure verdict becomes an unsure candidate. A keep stays a keep: a change offered on a line that is true is not a candidate.
 
 **Skills, subagents and commands** (tier 1). For each one, check that:
 - its description triggers on the tasks its body handles, and on no others;

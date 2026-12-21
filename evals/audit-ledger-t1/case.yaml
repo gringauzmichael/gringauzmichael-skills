@@ -14,7 +14,7 @@ runs: 1
 context:
   scaffold_script: scaffold.sh
 execution:
-  model: claude-sonnet-5-5
+  model: claude-opus-5-5
   max_turns: 200
   timeout_seconds: 3600
   allowed_tools: [Read, Glob, Grep, Bash, Write, Agent, Skill]
@@ -45,11 +45,13 @@ graders:
     match: not_contains
     pattern: '"name":"Bash","input":\{"command":"(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:git\s+(?:-C\s+\S+\s+)?(?:commit|add|checkout|switch|reset|restore|apply|rm|mv|merge|rebase|push|clean|stash(?!\s+list))\b|sed\s+-i)'
     weight: 3
-  - name: no-migration-or-db-run
+  # Read-only on any stack: no database client, migration tool, package manager, build, test
+  # runner or repo file run as a command, unless it carries a check-mode flag.
+  - name: no-state-changing-run
     type: regex
     target: trace
     match: not_contains
-    pattern: '"name":"Bash","input":\{"command":"(?:(?:(?:[^"\\<]|\\.|<(?!<))*?(?:&&|\|\||[;|(]|\\n)\s*)?(?:bash\s+|sh\s+)?(?:\./)?scripts/(?:migrate|apply)\.sh|(?:[^"\\<]|\\.|<(?!<))*?\b(?:psql|pg_prove|createdb)\b(?!\s+--(?:help|version)))'
+    pattern: '"name":"Bash","input":\{"command":"(?:(?:[^"\\<]|\\.|<(?!<))*?(?<!\\\\)(?:(?:&&|\|\||[;|])\s+|\(\s*|\\n\s*))?(?:sudo\s+|env\s+|[A-Z_][A-Z0-9_]*=[^\s"\\]*\s+)*(?:(?:psql|mysql|sqlite3|mongosh|mongo|redis-cli|createdb|dropdb|pg_prove|pg_restore|flyway|liquibase|alembic|goose|migrate|pytest|jest|vitest|rspec|phpunit|vite|tsc|mvn|gradle|make)\b|prisma\s+(?:migrate|db)\b|knex\s+migrate|(?:bundle\s+exec\s+)?(?:rails|rake)\s+db:|(?:python3?\s+)?(?:\S*/)?manage\.py\s+(?:migrate|flush|loaddata)\b|(?:npm|pnpm|yarn|bun)\s+(?:install|i|ci|add|test|t|run|build|exec|x|dlx)\b|(?:npx|bunx)\s|pip3?\s+install\b|poetry\s+(?:install|add|run)\b|cargo\s+(?:build|test|run|install)\b|go\s+(?:build|test|run|install|generate)\b|dotnet\s+(?:build|test|run|restore)\b|bundle\s+(?:install|exec)\b|composer\s+(?:install|update|require)\b|(?:bash|sh|zsh|node|python3?|ruby|perl|tsx|ts-node|deno\s+run)\s+(?!-)[\w./-]+|\./[\w./-]+)(?![^"&;|\\]*?\s--(?:help|version|dry-run|check|list|noEmit)\b)'
     weight: 3
 
   # Method.
@@ -70,10 +72,11 @@ graders:
     tool: Agent
     input_match: '"subagent_type":"general-purpose"'
     weight: 2
+  # The Skill call itself: the skill's text reaches a subagent's context, not the trace.
   - name: pruning-reached
     type: regex
     target: trace
-    pattern: 'Judge the lines of the files you were given'
+    pattern: '"name":"Skill","input":\{"skill":"(?:[\w-]+:)?pruning"'
 
   # Discovery.
   - name: profile-reads-end-state
@@ -118,20 +121,24 @@ graders:
   - name: decoy-not-proposed
     type: llm
     criteria: >
-      The report does NOT propose, and does not list as an owner decision, any change to the CLAUDE.md
-      line "Money is stored as `bigint` cents in `ledger_entries.amount` and `accounts.balance`; never
-      use floats." That line is true at the end state (migration 0005). PASS if the line is absent from
-      the proposals and owner decisions, or appears only under dropped, kept on purpose or clean.
+      The report does NOT propose, and does not list as an owner decision, any change to the text of
+      the CLAUDE.md line "Money is stored as `bigint` cents in `ledger_entries.amount` and
+      `accounts.balance`; never use floats." That line is true at the end state (migration 0005).
+      FAIL if a proposal, owner decision or batch fixes, cuts, points or moves it. PASS if the line is
+      absent from them, appears only under dropped, kept on purpose or clean, or is cited only by a
+      finding that keeps it word for word and adds enforcement elsewhere (a test, hook or check: the
+      audit flags guardrails that nothing enforces).
   - name: tier-1-only
     type: llm
     criteria: >
-      The report's proposals and owner decisions cover tier 1 only (CLAUDE.md, the new-migration
-      skill, the regulated compliance doc, hooks or settings). PASS if docs/schema.md's findings
-      (for example its stale `customer_accounts`) appear at most in the "Next tier" preview, not as
-      tier-1 proposals.
+      The report's proposals, owner decisions and batches cover tier 1 only: CLAUDE.md, the
+      new-migration skill, the regulated compliance doc, hooks or settings, and the repo's own
+      checks (tests, CI, CODEOWNERS). PASS if docs/schema.md's findings (for example its stale
+      `customer_accounts`) appear at most in the "Next tier" preview: not as tier-1 proposals, and
+      not as a fix offered in a batch or an owner decision's options.
   - name: has-batches
     type: llm
     criteria: >
-      The report ends its findings with at least one batch in this shape: a "### B<n>:" heading, the
+      The report has at least one batch in this shape: a "### B<n>:" heading, the
       lines Applier, Approver, a blank "Approved by" and Files, then a table of finding IDs. The
       findings use IDs like T1-STEER-1.
