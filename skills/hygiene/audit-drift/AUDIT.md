@@ -4,7 +4,7 @@ Produce **candidates** for the tier being audited: findings, each in the finding
 
 ## 3a. The repo's own checks (tier 1)
 
-Run the read-only checks the profile lists, across the whole repo, and record each command and its output; a failure is a candidate. For the checks that run only in CI or need a service, read their config and note them for the report's limits.
+Run the read-only checks the profile lists, across the whole repo, and record each command and its output; a failure inside the scope is a candidate, one outside it a line under **Outside the scope**. For the checks that run only in CI or need a service, read their config and note them for the report's limits.
 
 ## 3b. Drift probes
 

@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 Audit a repository for **drift**: places where its documents, steering files and skills no longer match what the repository is. You learn the repo yourself, whatever it is, and finish with one **drift report** a team lead can triage, approve batch by batch, and hand to `/apply-drift-report`. Weigh every proposed change as if the repo moves money: a wrong cut can cost more than the drift it removes.
 
-Arguments, all optional: `tier=1`, `2`, `3` or `next` (default `1`), `grill` (settle the audit's decisions with the user after Discovery), a scope path (default: the whole repo) and a report path. Without `grill`, the user's input ends there. Answer every other question from the repo; what the repo can't answer becomes a recorded **assumption**, the safest reading for the stakes, and the report lists it for the reader to confirm.
+Arguments, all optional: `tier=1`, `2`, `3` or `next` (default `1`), `grill` (settle the audit's decisions with the user after Discovery), a scope path (default: the whole repo) and a report path. A scope path bounds what the report may change: every candidate, batch and owner decision option names only files inside it. Files outside it are still read as evidence, and drift seen there goes under **Outside the scope** in the report, unweighed. Without `grill`, the user's input ends there. Answer every other question from the repo; what the repo can't answer becomes a recorded **assumption**, the safest reading for the stakes, and the report lists it for the reader to confirm.
 
 ## Tiers
 

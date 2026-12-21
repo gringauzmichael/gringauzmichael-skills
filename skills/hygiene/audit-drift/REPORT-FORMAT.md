@@ -46,12 +46,12 @@ A batch is one PR: findings that share one area, one approver and one **applier*
 | T1-DOC-9 | docs/limits.md:40 | fix | owner decision | <blank until its own approver signs> |
 ```
 
-Every row names a finding above, where its quote and replacement live. Owner decisions sit in the batch they would belong to, each approved on its own line. A batch's files and an owner decision's options name only files in the tiers audited so far; a fix that belongs to a later tier goes in **Next tier**.
+Every row names a finding above, where its quote and replacement live. Owner decisions sit in the batch they would belong to, each approved on its own line. A batch's files and an owner decision's options name only files in the tiers audited so far and inside the scope; a fix that belongs to a later tier goes in **Next tier**, one outside the scope under **Outside the scope**.
 
 ## The report's sections, in order
 
 1. **Summary**: the pinned commit, the stakes, the tiers audited, counts by tier and recommendation, and the quick wins across all tiers so far, in order.
-2. **Next tier**: what the next tier would audit (files, unit kinds), the subagents it would need by model, and what this tier's results suggest it would find. Omitted after tier 3.
+2. **Next tier**: what the next tier would audit (files, unit kinds), the subagents it would need by model, and what this tier's results suggest it would find. Omitted after tier 3. With a scope path, it ends with **Outside the scope**: drift seen in files outside the scope, each with its `path:line` and evidence, unweighed and in no batch; kept after tier 3.
 3. **Repo profile**: the profile in brief, including how changes land (branch names, commit and PR conventions), then every decision the user stated in Confirm, then every assumption still open, for the reader to confirm.
 4. **Per tier audited**, tier 1 first:
    1. **Proposals**, quick wins first.
